@@ -1,0 +1,1121 @@
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>五笔打字游戏</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+
+    <!-- 配置Tailwind自定义颜色和字体 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        accent: '#F59E0B',
+                        danger: '#EF4444',
+                        dark: '#1F2937',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .text-shadow-lg {
+                text-shadow: 0 4px 8px rgba(0,0,0,0.12), 0 2px 4px rgba(0,0,0,0.08);
+            }
+            .pulse-border {
+                animation: pulse-border 1.5s infinite;
+            }
+            @keyframes pulse-border {
+                0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); }
+                70% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+                100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+            }
+            .timer-warning {
+                animation: timer-warning 1s infinite alternate;
+            }
+            @keyframes timer-warning {
+                from { color: #3B82F6; }
+                to { color: #EF4444; }
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen font-sans text-dark">
+    <div class="container mx-auto px-4 py-6 max-w-6xl">
+        <!-- 游戏标题 -->
+        <header class="text-center mb-4">
+            <h1
+                class="text-[clamp(1.5rem,4vw,2.5rem)] font-bold text-primary text-shadow-lg mb-1 transition-all duration-300 hover:text-primary/80">
+                五笔打字游戏
+            </h1>
+            <p class="text-gray-500 text-base">智能练习：随时间增加难度</p>
+        </header>
+
+        <!-- 游戏控制面板 -->
+        <div
+            class="bg-white rounded-xl shadow-lg p-2 md:p-3 mb-1 transform transition-all duration-300 hover:shadow-xl">
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-3 items-center">
+                <!-- 汉字库选择 -->
+                <div class="flex flex-col md:col-span-1">
+                    <label class="text-gray-700 font-medium mb-1 text-sm">汉字库</label>
+                    <div class="flex items-center gap-2">
+                        <select id="charSetSelector"
+                            class="flex-1 text-sm border border-gray-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary">
+                            <option value="common">一级简码</option>
+                            <option value="basic">二级简码</option>
+                            <option value="intermediate">三级简码</option>
+                            <option value="advanced">常用汉字</option>
+                        </select>
+                        <button id="loadCharSetBtn"
+                            class="bg-primary/90 hover:bg-primary text-white text-sm py-1 px-3 rounded-lg transition-all">
+                            <i class="fa fa-refresh mr-1"></i>加载
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 倒计时选择 -->
+                <div class="flex flex-col md:col-span-1">
+                    <label for="timerSelector" class="text-gray-700 font-medium mb-1 text-sm">倒计时</label>
+                    <div class="flex items-center gap-2">
+                        <i class="fa fa-clock-o text-primary"></i>
+                        <select id="timerSelector"
+                            class="flex-1 text-sm border border-gray-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary">
+                            <option value="1">1分钟</option>
+                            <option value="2">2分钟</option>
+                            <option value="3">3分钟</option>
+                            <option value="4">4分钟</option>
+                            <option value="5" selected>5分钟</option>
+                            <option value="6">6分钟</option>
+                            <option value="7">7分钟</option>
+                            <option value="8">8分钟</option>
+                            <option value="9">9分钟</option>
+                            <option value="10">10分钟</option>
+                        </select>
+                        <span id="timerDisplay" class="text-primary font-bold min-w-[60px] text-center">05:00</span>
+                    </div>
+                </div>
+
+                <!-- 速度控制和自动提交选项 -->
+                <div class="flex flex-col md:col-span-1">
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="speed" class="text-gray-700 font-medium text-sm">下落速度</label>
+                        <label class="flex items-center text-gray-700 text-sm cursor-pointer">
+                            <input type="checkbox" id="autoSubmit" checked class="mr-1 accent-primary">
+                            <span>自动提交</span>
+                        </label>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i class="fa fa-tachometer text-primary"></i>
+                        <input type="range" id="speed" min="1" max="10" value="1"
+                            class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                        <span id="speedValue" class="text-primary font-bold min-w-[30px] text-center">1</span>
+                    </div>
+                </div>
+
+                <!-- 分数、生命和按钮控制 -->
+                <div class="flex flex-col md:flex-row justify-between items-center gap-2 md:col-span-1">
+                    <div class="flex gap-2 w-full md:w-auto">
+                        <div
+                            class="bg-gray-100 rounded-lg px-3 py-1.5 flex items-center gap-2 text-sm flex-1 md:flex-none">
+                            <i class="fa fa-star text-accent"></i>
+                            <span class="font-medium">得分:</span>
+                            <span id="score" class="font-bold text-primary">0</span>
+                        </div>
+                        <div
+                            class="bg-gray-100 rounded-lg px-3 py-1.5 flex items-center gap-2 text-sm flex-1 md:flex-none">
+                            <i class="fa fa-heart text-danger"></i>
+                            <span class="font-medium">生命:</span>
+                            <span id="lives" class="font-bold text-danger">3</span>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="flex justify-center gap-2 w-full md:w-auto ml-4">
+                    <button id="startBtn"
+                        class="bg-secondary hover:bg-secondary/90 text-white font-bold py-2 px-3 rounded-full shadow transition-all duration-300 transform hover:scale-105 flex items-center gap-1 text-sm flex-1 md:flex-none">
+                        <i class="fa fa-play"></i> 开始
+                    </button>
+                    <button id="pauseBtn"
+                        class="bg-accent hover:bg-accent/90 text-white font-bold py-2 px-3 rounded-full shadow transition-all duration-300 transform hover:scale-105 flex items-center gap-1 text-sm hidden flex-1 md:flex-none">
+                        <i class="fa fa-pause"></i> 暂停
+                    </button>
+                </div>
+            </div>
+
+            <!-- 新增：音乐和音效控制区 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3 pt-3 border-t border-gray-100">
+                <!-- 背景音乐控制 -->
+                <div class="flex flex-col">
+
+                    <div class="flex items-center gap-2">
+                        <label class="text-gray-700 font-medium mb-1 text-sm flex items-center">
+                            <i class="fa fa-music text-primary mr-2"></i>背景音乐
+                        </label>
+                        <label class="flex items-center text-gray-600 text-xs cursor-pointer">
+                            <input type="checkbox" id="bgmEnabled" checked class="mr-1 accent-primary">
+                            <span>启用</span>
+                        </label>
+                        <select id="bgmSelector"
+                            class="w-48 text-sm border border-gray-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary">
+                            <option value="1">轻松旋律</option>
+                            <option value="2">专注节奏</option>
+                            <option value="3">活力节拍</option>
+                        </select>
+                        <div class="flex items-center gap-1">
+                            <button id="bgmVolumeDown"
+                                class="text-gray-600 hover:text-primary p-1 rounded-full hover:bg-gray-100 transition-all">
+                                <i class="fa fa-volume-down"></i>
+                            </button>
+                            <button id="bgmPlayPause"
+                                class="text-gray-600 hover:text-primary p-1 rounded-full hover:bg-gray-100 transition-all">
+                                <i class="fa fa-pause"></i>
+                            </button>
+                            <button id="bgmVolumeUp"
+                                class="text-gray-600 hover:text-primary p-1 rounded-full hover:bg-gray-100 transition-all">
+                                <i class="fa fa-volume-up"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 音效控制 -->
+                <div class="flex flex-col">
+                    <label class="text-gray-700 font-medium mb-1 text-sm flex items-center">
+                        <i class="fa fa-volume-up text-primary mr-2"></i>游戏音效
+                        <label class="ml-2 flex items-center text-gray-600 text-xs cursor-pointer">
+                            <input type="checkbox" id="sfxEnabled" checked class="mr-1 accent-primary">
+                            <span>启用</span>
+                        </label>
+                        <select id="sfxSelector"
+                            class="w-48 text-sm border border-gray-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary">
+                            <option value="1">清脆音效</option>
+                            <option value="2">柔和反馈</option>
+                            <option value="3">动感效果</option>
+                        </select>
+                        <div class="flex items-center gap-1">
+                            <button id="sfxTest"
+                                class="text-gray-600 hover:text-primary p-1 rounded-full hover:bg-gray-100 transition-all">
+                                <i class="fa fa-play"></i>
+                                <span class="text-xs">测试</span>
+                            </button>
+                        </div>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- 游戏区域 -->
+        <div id="gameArea"
+            class="relative bg-white rounded-xl shadow-lg h-[600px] overflow-hidden my-2 border-2 border-gray-200">
+            <!-- 开始游戏提示 -->
+            <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center bg-white/90 z-10">
+                <div class="text-center p-6 rounded-2xl bg-primary/10 max-w-md">
+                    <i class="fa fa-keyboard-o text-5xl text-primary mb-3 animate-bounce"></i>
+                    <h2 class="text-xl font-bold mb-2">准备开始游戏</h2>
+                    <p class="text-gray-600 mb-4 text-sm">1. 选择汉字库和倒计时时间<br>2. 勾选"自动提交"可无需按回车<br>3. 每过设定时间，游戏速度会自动增加</p>
+                    <button id="startScreenBtn"
+                        class="bg-secondary hover:bg-secondary/90 text-white font-bold py-2 px-6 rounded-full shadow-lg transition-all duration-300 transform hover:scale-105 text-sm">
+                        点击开始
+                    </button>
+                </div>
+            </div>
+
+            <!-- 游戏结束提示 -->
+            <div id="gameOverScreen"
+                class="absolute inset-0 flex flex-col items-center justify-center bg-white/95 z-10 hidden">
+                <div class="text-center p-6 rounded-2xl bg-danger/10 max-w-md">
+                    <i class="fa fa-trophy text-5xl text-accent mb-3"></i>
+                    <h2 class="text-xl font-bold mb-1">游戏结束</h2>
+                    <p class="text-base mb-3">你的得分: <span id="finalScore" class="font-bold text-primary">0</span></p>
+                    <p class="text-sm text-gray-600 mb-4">汉字熟练度已保存</p>
+                    <button id="restartBtn"
+                        class="bg-secondary hover:bg-secondary/90 text-white font-bold py-2 px-6 rounded-full shadow-lg transition-all duration-300 transform hover:scale-105 text-sm mt-2">
+                        再来一次
+                    </button>
+                </div>
+            </div>
+
+            <!-- 速度提升提示 -->
+            <div id="speedUpNotification"
+                class="absolute top-4 left-1/2 transform -translate-x-1/2 bg-accent text-white px-4 py-2 rounded-full shadow-lg text-sm font-bold z-20 hidden">
+                速度提升!
+            </div>
+
+            <!-- 音频元素 (隐藏) -->
+            <audio id="bgm1" loop>
+                <source src="https://downsc.chinaz.net/Files/DownLoad/sound1/202307/y1969.mp3" type="audio/mpeg">
+            </audio>
+            <audio id="bgm2" loop>
+                <source src="https://downsc.chinaz.net/Files/DownLoad/sound1/202307/y1982.mp3" type="audio/mpeg">
+            </audio>
+            <audio id="bgm3" loop>
+                <source src="https://downsc.chinaz.net/Files/DownLoad/sound1/202307/y1907.mp3" type="audio/mpeg">
+            </audio>
+
+            <audio id="sfx1-correct">
+                <source src="https://taira-komori.net/sound_os2/game01/coin05.mp3" type="audio/mpeg">
+            </audio>
+            <audio id="sfx1-wrong">
+                <source src="https://taira-komori.net/sound_os2/game01/select08.mp3" type="audio/mpeg">
+            </audio>
+
+            <audio id="sfx2-correct">
+                <source src="https://taira-komori.net/sound_os2/arms01/laser2.mp3" type="audio/mpeg">
+            </audio>
+            <audio id="sfx2-wrong">
+                <source src="https://taira-komori.net/sound_os2/attack01/damage1.mp3" type="audio/mpeg">
+            </audio>
+
+            <audio id="sfx3-correct">
+                <source src="https://taira-komori.net/sound_os2/game01/jump01.mp3" type="audio/mpeg">
+            </audio>
+            <audio id="sfx3-wrong">
+                <source src="https://taira-komori.net/sound_os2/attack01/short_punch1.mp3" type="audio/mpeg">
+            </audio>
+        </div>
+
+        <!-- 汉字输入框 -->
+        <div class="bg-white rounded-xl shadow-md p-3 my-2">
+            <div class="flex flex-col md:flex-row items-center gap-2">
+                <label for="charInput" class="font-medium text-gray-700 flex items-center gap-2 min-w-[80px] text-sm">
+                    <i class="fa fa-keyboard-o text-primary"></i> 输入:
+                </label>
+                <div class="flex-1 flex gap-2">
+                    <input type="text" id="charInput" maxlength="1"
+                        class="flex-1 h-12 px-3 text-xl font-medium border-2 border-gray-300 rounded-lg focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-center"
+                        placeholder="输入汉字">
+                    <button id="submitBtn"
+                        class="bg-primary hover:bg-primary/90 text-white font-bold py-2 px-4 rounded-lg shadow transition-all duration-300 transform hover:scale-105 whitespace-nowrap text-sm">
+                        提交
+                    </button>
+                </div>
+            </div>
+            <p class="text-gray-500 text-xs mt-1">提示: 输入后按回车或点击提交（自动提交模式无需此操作）</p>
+        </div>
+
+        <!-- 游戏说明 -->
+        <div class="bg-white rounded-xl shadow p-3 md:p-4 text-gray-700 text-sm">
+            <h3 class="text-base font-bold mb-2 flex items-center gap-2">
+                <i class="fa fa-info-circle text-primary"></i> 游戏说明
+            </h3>
+            <ul class="list-disc pl-5 space-y-1">
+                <li>系统会智能调整汉字出现频率，熟练度低的汉字更容易出现</li>
+                <li>勾选"自动提交"后，输入汉字会立即提交，无需按回车或点击按钮</li>
+                <li>每个汉字初始熟练度为5，范围0-10</li>
+                <li>成功输入汉字，熟练度+1（最高10），出现概率降低</li>
+                <li>错过汉字，熟练度-1（最低0），出现概率增加</li>
+                <li>每过设定的倒计时时间，游戏速度会自动增加1级（最高10级）</li>
+                <li>游戏结束后，熟练度会保存在浏览器中</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // 内置汉字库 - 不同级别
+        const charSets = {
+            common: '一地在要工上是中国同和的有人我主产不为这民了发以经',
+            basic: '开屯到天表于五下不理事画现与来列珠末玫平妻珍互玉载地支城圾寺二直示进吉协南志赤过无垢霜才增雪夫坟左顾友大胡夺三丰砂百右历面成灰达克原厅帮磁肆春龙太械李权枯极村本相档查可楞机杨杰棕构析林格样要检楷术式节芭基菜革七牙东划或功贡世芝区匠苛攻燕切共药芳虎皮睚肯睦睛止步旧占卤贞卢眯瞎餐睥盯睡瞳眼具此眩刘虹最紧晨明时量早晃昌蝇曙遇电显晕晚蝗果昨暗归蛤昆景呀啊吧顺吸叶呈中吵虽吕另员叫噗喧史听呆呼啼哪只哟嘛轼囝轻因胃轩车四辊加男轴思辚边罗斩困力较轨办累罚曲邮凤央骨财同由峭则崭册岂赕迪风贩朵几赠内嶷凡长季么知秀行生处秒得各务向秘秋管称物条笔科委答第入找报反拓扔持后年朱提扣押抽所搂近换折打手拉扫失批扩肛服肥须朋肝且胩膛胆肿肋肌甩膦爱胸遥采用胶妥脸脂及代他公估仍会全个偿介保佃仙亿伙你伯休作们分从化信氏凶色然角针钱外乐旬名甸负包炙锭多铁钉儿匀争欠久度离充庆衣计主让就刘训为高记变这义诉订放说良认率方并闻冯关前半闰站冰间部曾商决普帝交瓣亲产立妆闪北六江池汉尖肖法汪小水浊澡渐没沁淡学光泊洒少洋当兴涨注煤籽烃类粗灶业粘炒烛炽烟灿断炎迷炮煌灯烽料娄粉糨米宽字害家守定寂宵审宫军宙官灾之宛宾宁客实安空它社民敢怪居导怀收悄慢避惭届忆屡忱懈怕必习恨愉尼心陈子取承阴际卫耻孙阳职阵出也耿辽隐孤阿降联限队陛防毁好妈姑奶寻姨叟录旭如舅妯刀灵巡婚杂九嫌妇姆妨戏邓双参能对骊骒台劝观马驼允牟骠矣骈艰难驻红弛经顷级结线引纱旨强细纲纪继综约绵张弱绿给比纺',
+            intermediate: '埃挨哎唉哀癌蔼艾碍隘鞍氨按胺案肮昂盎袄奥懊澳扒叭笆八疤巴拔靶把耙坝霸罢爸白柏摆佰败斑班搬扳般颁板扮伴绊邦梆榜膀绑棒磅蚌镑傍谤苞胞褒薄雹宝抱暴鲍爆杯碑背钡倍备惫焙奔苯笨崩绷甭泵迸鼻鄙彼碧蓖蔽毕币庇闭敝辟鞭贬便卞辨辩辫遍标膘别彬斌滨摈兵柄丙秉饼炳病玻菠拨钵波博勃铂箔帛舶脖渤驳捕卜哺补埠布簿怖裁材睬彩蔡蚕残惨苍舱仓沧操糙曹草策侧测层插叉茶碴差拆柴豺掺谗缠铲阐尝肠厂唱超抄钞朝嘲潮巢扯撤郴臣辰尘沉衬撑乘诚逞骋秤吃迟驰齿侈尺翅斥冲崇宠畴仇绸瞅丑初雏滁除楚础储揣椽喘串疮窗状床闯创吹炊垂淳纯绰疵雌刺赐次匆丛凑醋簇促窜摧崔催脆瘁粹存磋撮搓措挫错瘩歹傣带殆贷逮怠耽担丹旦氮但惮弹蛋挡党荡倒祷稻德旳瞪低滴敌笛涤嫡抵底蒂弟缔掂碘点典靛店惦殿碉叼凋刁掉吊调跌碟蝶迭谍丁叮顶鼎丢冬董懂动栋恫冻斗陡豆独读堵睹杜镀肚渡端短锻段缎堆墩吨敦囤盾掇哆垛跺剁惰蛾峨俄娥厄扼饿恩而耳尔贰发筏伐乏阀珐帆番矾烦返范犯饭泛坊肪房仿访菲非啡飞诽吠肺沸费芬酚吩氛纷焚汾奋份愤枫蜂峰锋疯逢讽奉佛否肤扶辐幅氟符伏俘浮涪福弗甫抚俯釜斧脯腑府赴副覆赋复傅付父腹富讣附缚咐噶嘎改概钙盖溉甘杆柑竿秆赣冈刚钢缸岗杠膏羔搞镐稿哥搁胳疙葛阁隔铬根跟耕更庚埂工龚供弓巩汞拱钩勾沟狗购辜菇咕箍沽古蛊谷股故固瓜寡乖拐棺馆惯灌贯瑰规圭硅龟鬼诡癸桂柜滚棍锅郭国哈骸海邯涵寒函罕翰捍旱悍焊汗夯杭航壕嚎毫郝号呵喝菏禾和何合阂',
+            advanced: '的一是在不了有和人这中大为上个国我以要他时来用们生到作地于出就分对成会可主发年动同工也能下过子说产种面而方后多定行学法所民得经十三之进着等部度家电力里如水化高自二理起小物现实加量都两体制机当使点从业本去把性好应开它合还因由其些然前外天政四日那社义事平形相全表间样与关各重新线内数正心反你明看原又么利比或但质气第向道命此变条只没结解问意建月公无系军很情者最立代想已通并提直题党程展五果料象员革位入常文总次品式活设及管特件长求老头基资边流路级少图山统接知较将组见计别她手角期根论运农指几九区强放决西被干做必战先回则任取据处队南给色光门即保治北造百规热领七海口东导器压志世金增争济阶油思术极交受联什认六共权收证改清己美再采转更单风切打白教速花带安场身车例真务具万每目至达走积示议声报斗完类八离华名确才科张信马节话米整空元况今集温传土许步群广石记需段研界拉林律叫且究观越织装影算低持音众书布复容儿须际商非验连断深难近矿千周委素技备半办青省列习响约支般史感劳便团往酸历市克何除消构府称太准精值号率族维划选标写存候毛亲快效斯院查江型眼王按格养易置派层片始却专状育厂京识适属圆包火住调满县局照参红细引听该铁价严',
+        };
+
+        // 游戏状态变量 - 添加音频相关状态
+        let gameState = {
+            isRunning: false,
+            speed: 1, // 默认速度为1
+            score: 0,
+            lives: 3,
+            fallingChars: [], // 存储当前下落的汉字对象
+            spawnInterval: null,
+            fallInterval: null,
+            charProficiency: {}, // 存储汉字熟练度 { "字": 熟练度 }
+            allChars: [], // 所有可用汉字
+            timerMinutes: 5, // 默认5分钟
+            timerInterval: null,
+            remainingTime: 5 * 60, // 剩余时间（秒）
+            timerCycles: 0, // 已完成的计时周期数
+            autoSubmit: false, // 自动提交模式
+            // 音频相关状态
+            bgmEnabled: true,
+            bgmVolume: 0.7,
+            bgmPlaying: false,
+            currentBgm: '1',
+            sfxEnabled: true,
+            sfxVolume: 0.8,
+            currentSfx: '1'
+        };
+
+        // 初始化事件监听
+        function initEventListeners() {
+            // 按钮事件
+            document.getElementById('startBtn').addEventListener('click', startGame);
+            document.getElementById('pauseBtn').addEventListener('click', pauseGame);
+            document.getElementById('resetBtn')?.addEventListener('click', resetGame);
+            document.getElementById('startScreenBtn').addEventListener('click', startGame);
+            document.getElementById('restartBtn').addEventListener('click', resetGame);
+            document.getElementById('loadCharSetBtn').addEventListener('click', loadSelectedCharSet);
+
+            // 倒计时选择事件
+            document.getElementById('timerSelector').addEventListener('change', function () {
+                gameState.timerMinutes = parseInt(this.value);
+                gameState.remainingTime = gameState.timerMinutes * 60;
+                updateTimerDisplay();
+            });
+
+            // 自动提交选项事件
+            document.getElementById('autoSubmit').addEventListener('change', function () {
+                gameState.autoSubmit = this.checked;
+            });
+
+            // 输入和提交事件
+            document.getElementById('submitBtn').addEventListener('click', handleSubmit);
+            document.getElementById('charInput').addEventListener('keydown', function (event) {
+                // 按回车键提交（非自动提交模式）
+                if (event.key === 'Enter' && !gameState.autoSubmit) {
+                    handleSubmit();
+                }
+            });
+
+            // 输入变化事件（用于自动提交）
+            document.getElementById('charInput').addEventListener('input', function () {
+                // 如果启用了自动提交且输入不为空
+                if (gameState.autoSubmit && this.value.trim() !== '') {
+                    handleSubmit();
+                }
+            });
+
+            // 速度滑块事件
+            document.getElementById('speed').addEventListener('input', function () {
+                gameState.speed = parseInt(this.value);
+                document.getElementById('speedValue').textContent = gameState.speed;
+
+                // 如果游戏正在运行，调整下落速度
+                if (gameState.isRunning) {
+                    adjustSpeed();
+                }
+            });
+
+            // 音频控制事件 - 背景音乐
+            document.getElementById('bgmEnabled').addEventListener('change', function () {
+                gameState.bgmEnabled = this.checked;
+                if (gameState.bgmEnabled && gameState.isRunning) {
+                    playBgm();
+                } else {
+                    pauseBgm();
+                }
+            });
+
+            document.getElementById('bgmSelector').addEventListener('change', function () {
+                gameState.currentBgm = this.value;
+                if (gameState.bgmEnabled && gameState.isRunning) {
+                    playBgm();
+                }
+            });
+
+            document.getElementById('bgmPlayPause').addEventListener('click', toggleBgmPlayPause);
+            document.getElementById('bgmVolumeUp').addEventListener('click', increaseBgmVolume);
+            document.getElementById('bgmVolumeDown').addEventListener('click', decreaseBgmVolume);
+
+            // 音频控制事件 - 音效
+            document.getElementById('sfxEnabled').addEventListener('change', function () {
+                gameState.sfxEnabled = this.checked;
+            });
+
+            document.getElementById('sfxSelector').addEventListener('change', function () {
+                gameState.currentSfx = this.value;
+            });
+
+            document.getElementById('sfxTest').addEventListener('click', playTestSfx);
+
+            // 页面加载时尝试从localStorage加载熟练度数据
+            loadProficiencyFromStorage();
+
+            // 初始化计时器显示
+            updateTimerDisplay();
+
+            // 初始化音频元素音量
+            initAudioVolumes();
+        }
+
+        // 初始化音频音量
+        function initAudioVolumes() {
+            // 设置所有背景音乐音量
+            document.getElementById('bgm1').volume = gameState.bgmVolume;
+            document.getElementById('bgm2').volume = gameState.bgmVolume;
+            document.getElementById('bgm3').volume = gameState.bgmVolume;
+
+            // 设置所有音效音量
+            const sfxElements = document.querySelectorAll('audio[id^="sfx"]');
+            sfxElements.forEach(el => {
+                el.volume = gameState.sfxVolume;
+            });
+        }
+
+        // 播放背景音乐
+        function playBgm() {
+            // 先暂停所有背景音乐
+            pauseAllBgm();
+
+            // 播放选中的背景音乐
+            const bgmElement = document.getElementById(`bgm${gameState.currentBgm}`);
+            if (bgmElement && gameState.bgmEnabled) {
+                bgmElement.play().then(() => {
+                    gameState.bgmPlaying = true;
+                    document.getElementById('bgmPlayPause').innerHTML = '<i class="fa fa-pause"></i>';
+                }).catch(error => {
+                    console.error('背景音乐播放失败:', error);
+                });
+            }
+        }
+
+        // 暂停背景音乐
+        function pauseBgm() {
+            const bgmElement = document.getElementById(`bgm${gameState.currentBgm}`);
+            if (bgmElement) {
+                bgmElement.pause();
+                gameState.bgmPlaying = false;
+                document.getElementById('bgmPlayPause').innerHTML = '<i class="fa fa-play"></i>';
+            }
+        }
+
+        // 暂停所有背景音乐
+        function pauseAllBgm() {
+            document.getElementById('bgm1').pause();
+            document.getElementById('bgm2').pause();
+            document.getElementById('bgm3').pause();
+        }
+
+        // 切换背景音乐播放/暂停
+        function toggleBgmPlayPause() {
+            if (gameState.bgmPlaying) {
+                pauseBgm();
+            } else if (gameState.bgmEnabled) {
+                playBgm();
+            }
+        }
+
+        // 增加背景音乐音量
+        function increaseBgmVolume() {
+            gameState.bgmVolume = Math.min(gameState.bgmVolume + 0.1, 1.0);
+            document.getElementById(`bgm${gameState.currentBgm}`).volume = gameState.bgmVolume;
+        }
+
+        // 减少背景音乐音量
+        function decreaseBgmVolume() {
+            gameState.bgmVolume = Math.max(gameState.bgmVolume - 0.1, 0.0);
+            document.getElementById(`bgm${gameState.currentBgm}`).volume = gameState.bgmVolume;
+        }
+
+        // 播放测试音效
+        function playTestSfx() {
+            if (!gameState.sfxEnabled) return;
+
+            const sfxElement = document.getElementById(`sfx${gameState.currentSfx}-correct`);
+            if (sfxElement) {
+                sfxElement.currentTime = 0;
+                sfxElement.play().catch(error => {
+                    console.error('音效播放失败:', error);
+                });
+            }
+        }
+
+        // 播放正确音效
+        function playCorrectSfx() {
+            if (!gameState.sfxEnabled) return;
+
+            const sfxElement = document.getElementById(`sfx${gameState.currentSfx}-correct`);
+            if (sfxElement) {
+                sfxElement.currentTime = 0;
+                sfxElement.play().catch(error => {
+                    console.error('正确音效播放失败:', error);
+                });
+            }
+        }
+
+        // 播放错误音效
+        function playWrongSfx() {
+            if (!gameState.sfxEnabled) return;
+
+            const sfxElement = document.getElementById(`sfx${gameState.currentSfx}-wrong`);
+            if (sfxElement) {
+                sfxElement.currentTime = 0;
+                sfxElement.play().catch(error => {
+                    console.error('错误音效播放失败:', error);
+                });
+            }
+        }
+
+        // 更新计时器显示
+        function updateTimerDisplay() {
+            const minutes = Math.floor(gameState.remainingTime / 60);
+            const seconds = gameState.remainingTime % 60;
+            const displayString = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+            const timerElement = document.getElementById('timerDisplay');
+            timerElement.textContent = displayString;
+
+            // 最后10秒添加警告动画
+            if (gameState.remainingTime <= 10 && gameState.remainingTime > 0) {
+                timerElement.classList.add('timer-warning');
+            } else {
+                timerElement.classList.remove('timer-warning');
+            }
+        }
+
+        // 启动计时器
+        function startTimer() {
+            // 清除可能存在的旧计时器
+            if (gameState.timerInterval) {
+                clearInterval(gameState.timerInterval);
+            }
+
+            // 设置新计时器
+            gameState.timerInterval = setInterval(function () {
+                if (gameState.isRunning) {
+                    gameState.remainingTime--;
+                    updateTimerDisplay();
+
+                    // 检查计时周期是否结束
+                    if (gameState.remainingTime <= 0) {
+                        // 完成一个计时周期
+                        gameState.timerCycles++;
+
+                        // 重置计时器
+                        gameState.remainingTime = gameState.timerMinutes * 60;
+                        updateTimerDisplay();
+
+                        // 提高游戏速度（不超过最大值10）
+                        if (gameState.speed < 10) {
+                            gameState.speed++;
+                            document.getElementById('speed').value = gameState.speed;
+                            document.getElementById('speedValue').textContent = gameState.speed;
+                            adjustSpeed();
+
+                            // 显示速度提升提示
+                            showSpeedUpNotification();
+                        }
+                    }
+                }
+            }, 1000);
+        }
+
+        // 显示速度提升提示
+        function showSpeedUpNotification() {
+            const notification = document.getElementById('speedUpNotification');
+            notification.classList.remove('hidden');
+
+            // 添加动画效果
+            notification.classList.add('animate-bounce');
+
+            // 3秒后隐藏提示
+            setTimeout(function () {
+                notification.classList.add('hidden');
+                notification.classList.remove('animate-bounce');
+            }, 3000);
+        }
+
+        // 加载选中的汉字库
+        function loadSelectedCharSet() {
+            const selector = document.getElementById('charSetSelector');
+            const selectedSet = selector.value;
+
+            // 从内置汉字库获取字符
+            const charString = charSets[selectedSet] || charSets.common;
+
+            // 转换为字符数组并去重
+            gameState.allChars = [...new Set(charString.split(''))];
+
+            // 初始化新字符的熟练度
+            gameState.allChars.forEach(char => {
+                if (gameState.charProficiency[char] === undefined) {
+                    gameState.charProficiency[char] = 5; // 初始熟练度为5
+                }
+            });
+
+            alert(`成功加载 ${gameState.allChars.length} 个汉字`);
+
+            // 如果游戏正在运行，重启游戏
+            if (gameState.isRunning) {
+                resetGame();
+                startGame();
+            }
+        }
+
+        // 从localStorage加载熟练度
+        function loadProficiencyFromStorage() {
+            try {
+                const saved = localStorage.getItem('hanziProficiency');
+                if (saved) {
+                    gameState.charProficiency = JSON.parse(saved);
+                    console.log('已加载保存的熟练度数据');
+                }
+            } catch (error) {
+                console.error('加载熟练度数据失败: ', error);
+                gameState.charProficiency = {}; // 初始化空对象
+            }
+        }
+
+        // 保存熟练度到localStorage
+        function saveProficiencyToStorage() {
+            try {
+                localStorage.setItem('hanziProficiency', JSON.stringify(gameState.charProficiency));
+                console.log('熟练度已保存');
+            } catch (error) {
+                console.error('保存熟练度失败: ', error);
+            }
+        }
+
+        // 更新汉字熟练度
+        function updateProficiency(char, increase) {
+            if (gameState.charProficiency[char] === undefined) {
+                gameState.charProficiency[char] = 5; // 默认为5
+            }
+
+            let newLevel = increase
+                ? Math.min(gameState.charProficiency[char] + 1, 10)  // 最多10
+                : Math.max(gameState.charProficiency[char] - 1, 0);  // 最少0
+
+            gameState.charProficiency[char] = newLevel;
+        }
+
+        // 根据熟练度获取汉字的选择权重
+        // 熟练度越低，权重越高，越容易被选中
+        function getCharWeight(char) {
+            const proficiency = gameState.charProficiency[char] || 5;
+            // 权重计算公式：熟练度10 → 权重1；熟练度0 → 权重10
+            return 11 - proficiency;
+        }
+
+        // 按权重随机选择一个汉字
+        function selectCharByWeight() {
+            if (gameState.allChars.length === 0) return null;
+
+            // 计算总权重
+            let totalWeight = 0;
+            const weights = {};
+
+            gameState.allChars.forEach(char => {
+                const weight = getCharWeight(char);
+                weights[char] = weight;
+                totalWeight += weight;
+            });
+
+            // 随机生成一个0到总权重之间的数
+            let random = Math.random() * totalWeight;
+
+            // 根据权重选择汉字
+            for (const char of gameState.allChars) {
+                random -= weights[char];
+                if (random <= 0) {
+                    return char;
+                }
+            }
+
+            //  fallback，应该不会执行到这里
+            return gameState.allChars[Math.floor(Math.random() * gameState.allChars.length)];
+        }
+
+        // 开始游戏
+        function startGame() {
+            // 检查是否已加载汉字
+            if (gameState.allChars.length === 0) {
+                // 自动加载默认汉字库
+                loadSelectedCharSet();
+                if (gameState.allChars.length === 0) {
+                    alert('汉字库加载失败，请重试');
+                    return;
+                }
+            }
+
+            if (gameState.isRunning) return;
+
+            // 获取自动提交选项状态
+            gameState.autoSubmit = document.getElementById('autoSubmit').checked;
+
+            // 获取音频设置状态
+            gameState.bgmEnabled = document.getElementById('bgmEnabled').checked;
+            gameState.sfxEnabled = document.getElementById('sfxEnabled').checked;
+            gameState.currentBgm = document.getElementById('bgmSelector').value;
+            gameState.currentSfx = document.getElementById('sfxSelector').value;
+
+            gameState.isRunning = true;
+            document.getElementById('startBtn').classList.add('hidden');
+            document.getElementById('pauseBtn').classList.remove('hidden');
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('charInput').value = '';
+            document.getElementById('charInput').focus();
+
+            // 添加输入框动画提示
+            document.getElementById('charInput').classList.add('pulse-border');
+
+            // 启动计时器
+            startTimer();
+
+            // 播放背景音乐
+            if (gameState.bgmEnabled) {
+                playBgm();
+            }
+
+            // 开始生成汉字
+            spawnChineseChar();
+            gameState.spawnInterval = setInterval(spawnChineseChar, getSpawnInterval());
+
+            // 开始下落动画
+            gameState.fallInterval = setInterval(updateFallingChars, 50);
+        }
+
+        // 暂停游戏
+        function pauseGame() {
+            if (!gameState.isRunning) return;
+
+            gameState.isRunning = false;
+            document.getElementById('pauseBtn').classList.add('hidden');
+            document.getElementById('startBtn').classList.remove('hidden');
+            document.getElementById('startBtn').innerHTML = '<i class="fa fa-play"></i> 继续';
+            document.getElementById('charInput').classList.remove('pulse-border');
+
+            // 暂停背景音乐
+            pauseBgm();
+
+            clearInterval(gameState.spawnInterval);
+            clearInterval(gameState.fallInterval);
+        }
+
+        // 重置游戏
+        function resetGame() {
+            // 停止所有定时器
+            clearInterval(gameState.spawnInterval);
+            clearInterval(gameState.fallInterval);
+            clearInterval(gameState.timerInterval);
+
+            // 暂停所有音频
+            pauseAllBgm();
+            gameState.bgmPlaying = false;
+            document.getElementById('bgmPlayPause').innerHTML = '<i class="fa fa-play"></i>';
+
+            // 清空游戏区域
+            document.getElementById('gameArea').innerHTML = '';
+
+            // 重新添加音频元素
+            addAudioElements();
+
+            // 保存当前熟练度
+            saveProficiencyToStorage();
+
+            // 获取当前选择的倒计时时间和自动提交状态
+            const selectedMinutes = parseInt(document.getElementById('timerSelector').value);
+            const autoSubmit = document.getElementById('autoSubmit').checked;
+
+            // 重置游戏状态（保留熟练度数据）
+            gameState = {
+                ...gameState,
+                isRunning: false,
+                speed: 1, // 默认速度重置为1
+                score: 0,
+                lives: 3,
+                fallingChars: [],
+                spawnInterval: null,
+                fallInterval: null,
+                timerInterval: null,
+                timerMinutes: selectedMinutes,
+                remainingTime: selectedMinutes * 60,
+                timerCycles: 0,
+                autoSubmit: autoSubmit,
+                bgmPlaying: false
+            };
+
+            // 更新UI
+            document.getElementById('score').textContent = '0';
+            document.getElementById('lives').textContent = '3';
+            document.getElementById('speed').value = 1;
+            document.getElementById('speedValue').textContent = '1';
+            document.getElementById('startBtn').innerHTML = '<i class="fa fa-play"></i> 开始';
+            document.getElementById('pauseBtn').classList.add('hidden');
+            document.getElementById('startBtn').classList.remove('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+            document.getElementById('charInput').value = '';
+            document.getElementById('charInput').classList.remove('pulse-border');
+            document.getElementById('speedUpNotification').classList.add('hidden');
+
+            // 更新计时器显示
+            updateTimerDisplay();
+
+            // 重新初始化音频音量
+            initAudioVolumes();
+        }
+
+        // 添加音频元素（重置游戏时使用）
+        function addAudioElements() {
+            const gameArea = document.getElementById('gameArea');
+
+            // 背景音乐元素
+            const bgmElements = `
+                <audio id="bgm1" loop>
+                <source src="https://downsc.chinaz.net/Files/DownLoad/sound1/202307/y1969.mp3" type="audio/mpeg">
+            </audio>
+            <audio id="bgm2" loop>
+                <source src="https://downsc.chinaz.net/Files/DownLoad/sound1/202307/y1982.mp3" type="audio/mpeg">
+            </audio>
+            <audio id="bgm3" loop>
+                <source src="https://downsc.chinaz.net/Files/DownLoad/sound1/202307/y1907.mp3" type="audio/mpeg">
+            </audio>
+            `;
+
+            // 音效元素
+            const sfxElements = `
+                <audio id="sfx1-correct">
+                    <source src="https://taira-komori.net/sound_os2/game01/coin05.mp3" type="audio/mpeg">
+                 </audio>
+                <audio id="sfx1-wrong">
+                    <source src="https://taira-komori.net/sound_os2/game01/select08.mp3" type="audio/mpeg">
+                 </audio>
+                 
+                <audio id="sfx2-correct">
+                    <source src="https://taira-komori.net/sound_os2/arms01/laser2.mp3" type="audio/mpeg">
+                 </audio>
+                <audio id="sfx2-wrong">
+                    <source src="https://taira-komori.net/sound_os2/attack01/damage1.mp3" type="audio/mpeg">
+                 </audio>
+                 
+                <audio id="sfx3-correct">
+                    <source src="https://taira-komori.net/sound_os2/game01/jump01.mp3" type="audio/mpeg">
+                 </audio>
+                <audio id="sfx3-wrong">
+                    <source src="https://taira-komori.net/sound_os2/attack01/short_punch1.mp3" type="audio/mpeg">
+                 </audio>
+            `;
+
+            gameArea.insertAdjacentHTML('beforeend', bgmElements + sfxElements);
+        }
+        // 生成汉字并添加到游戏区域（按熟练度权重选择）
+        function spawnChineseChar() {
+            if (!gameState.isRunning || gameState.allChars.length === 0) return;
+
+            // 按权重选择汉字（熟练度低的汉字被选中概率高）
+            const char = selectCharByWeight();
+            if (!char) return;
+
+            // 随机水平位置
+            const gameArea = document.getElementById('gameArea');
+            const gameAreaWidth = gameArea.offsetWidth;
+            const charSize = 40; // 字符大小
+            const maxLeft = gameAreaWidth - charSize;
+            const left = Math.floor(Math.random() * maxLeft);
+
+            // 创建字符元素
+            const charElement = document.createElement('div');
+            // 根据熟练度设置颜色（熟练度低的颜色更红，高的更绿）
+            const proficiency = gameState.charProficiency[char] || 5;
+            const hue = 0 + (proficiency * 12); // 0-120度的色相范围（红到绿）
+            charElement.className = 'absolute font-bold text-[clamp(1.5rem,3vw,2.5rem)] transition-all text-shadow';
+            charElement.style.color = `hsl(${hue}, 70%, 50%)`;
+            charElement.style.left = `${left}px`;
+            charElement.style.top = '-40px';
+            charElement.textContent = char;
+            charElement.dataset.char = char;
+
+            // 添加到游戏区域
+            gameArea.appendChild(charElement);
+
+            // 添加到下落字符数组
+            gameState.fallingChars.push({
+                element: charElement,
+                char: char,
+                left: left,
+                top: -40,
+                speed: getFallSpeed()
+            });
+
+            // 添加出现动画
+            setTimeout(() => {
+                charElement.classList.add('scale-110');
+                setTimeout(() => {
+                    charElement.classList.remove('scale-110');
+                }, 200);
+            }, 10);
+        }
+
+        // 更新下落字符的位置
+        function updateFallingChars() {
+            if (!gameState.isRunning) return;
+
+            const gameArea = document.getElementById('gameArea');
+            const gameAreaHeight = gameArea.offsetHeight;
+            const updatedChars = [];
+
+            gameState.fallingChars.forEach(charObj => {
+                // 更新位置
+                charObj.top += charObj.speed;
+                charObj.element.style.top = `${charObj.top}px`;
+
+                // 检查是否到达底部
+                if (charObj.top > gameAreaHeight) {
+                    // 移除元素
+                    charObj.element.remove();
+
+                    // 减少生命
+                    loseLife();
+
+                    // 播放错误音效
+                    playWrongSfx();
+
+                    // 熟练度减1（未击中）
+                    updateProficiency(charObj.char, false);
+                } else {
+                    // 保留在数组中
+                    updatedChars.push(charObj);
+                }
+            });
+
+            // 更新字符数组
+            gameState.fallingChars = updatedChars;
+        }
+
+        // 处理提交
+        function handleSubmit() {
+            if (!gameState.isRunning) return;
+
+            const inputChar = document.getElementById('charInput').value.trim();
+            if (!inputChar) return; // 空输入不处理
+
+            // 查找匹配的字符
+            for (let i = 0; i < gameState.fallingChars.length; i++) {
+                const charObj = gameState.fallingChars[i];
+
+                if (charObj.char === inputChar) {
+                    // 移除字符元素并添加动画效果
+                    const element = charObj.element;
+                    element.classList.add('scale-150', 'opacity-0');
+
+                    setTimeout(() => {
+                        element.remove();
+                    }, 300);
+
+                    // 从数组中移除
+                    gameState.fallingChars.splice(i, 1);
+
+                    // 增加分数
+                    increaseScore();
+
+                    // 播放正确音效
+                    playCorrectSfx();
+
+                    // 熟练度加1（击中）
+                    updateProficiency(charObj.char, true);
+
+                    break;
+                }
+            }
+
+            // 清空输入框并重新聚焦
+            document.getElementById('charInput').value = '';
+            document.getElementById('charInput').focus();
+        }
+
+        // 增加分数
+        function increaseScore() {
+            gameState.score += 10;
+            document.getElementById('score').textContent = gameState.score;
+
+            // 添加得分动画
+            document.getElementById('score').classList.add('scale-125', 'text-secondary');
+            setTimeout(() => {
+                document.getElementById('score').classList.remove('scale-125', 'text-secondary');
+            }, 300);
+        }
+
+        // 减少生命
+        function loseLife() {
+            gameState.lives--;
+            document.getElementById('lives').textContent = gameState.lives;
+
+            // 添加生命减少动画
+            document.getElementById('lives').classList.add('scale-125', 'text-danger');
+            setTimeout(() => {
+                document.getElementById('lives').classList.remove('scale-125', 'text-danger');
+            }, 300);
+
+            // 检查游戏是否结束
+            if (gameState.lives <= 0) {
+                endGame();
+            }
+        }
+
+        // 结束游戏
+        function endGame() {
+            gameState.isRunning = false;
+
+            // 清除定时器
+            clearInterval(gameState.spawnInterval);
+            clearInterval(gameState.fallInterval);
+            clearInterval(gameState.timerInterval);
+
+            // 暂停背景音乐
+            pauseBgm();
+
+            // 保存熟练度
+            saveProficiencyToStorage();
+
+            // 更新UI
+            document.getElementById('finalScore').textContent = gameState.score;
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            document.getElementById('charInput').classList.remove('pulse-border');
+        }
+
+        // 根据速度设置获取下落速度
+        function getFallSpeed() {
+            // 速度范围：1-10，转换为下落像素/50ms
+            return 0.5 + (gameState.speed * 0.5);
+        }
+
+        // 根据速度设置获取生成间隔
+        function getSpawnInterval() {
+            // 速度越高，间隔越短（生成越快）
+            return 2000 - (gameState.speed * 150);
+        }
+
+        // 调整游戏速度
+        function adjustSpeed() {
+            // 重新设置下落速度
+            gameState.fallingChars.forEach(charObj => {
+                charObj.speed = getFallSpeed();
+            });
+
+            // 重新设置生成间隔
+            clearInterval(gameState.spawnInterval);
+            gameState.spawnInterval = setInterval(spawnChineseChar, getSpawnInterval());
+        }
+
+        // 初始化游戏
+        function init() {
+            initEventListeners();
+            // 默认加载常用汉字库
+            setTimeout(loadSelectedCharSet, 500);
+        }
+
+        // 页面加载完成后初始化游戏
+        window.addEventListener('load', init);
+    </script>
+
+
+</body>
+
+</html>
